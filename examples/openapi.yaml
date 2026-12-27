@@ -1,0 +1,91 @@
+openapi: 3.1.0
+info:
+  title: AIBM API
+  version: 0.1.0
+  description: Local GitHub Copilot usage and budget API.
+servers:
+  - url: http://127.0.0.1:8080/api/v1
+security:
+  - bearerAuth: []
+paths:
+  /health:
+    get:
+      security: []
+      summary: Liveness
+      responses:
+        '200': { description: Alive }
+  /ready:
+    get:
+      security: []
+      summary: Readiness
+      responses:
+        '200': { description: Ready }
+        '503': { description: Not ready }
+  /dashboard/summary:
+    get:
+      summary: Current-month dashboard summary
+      responses:
+        '200':
+          description: Summary
+          content:
+            application/json:
+              schema: { type: object }
+  /budget/status:
+    get:
+      summary: Budget and allowance status
+      responses:
+        '200': { description: Budget status }
+  /budget/policies:
+    get:
+      summary: Read budget policies
+      responses:
+        '200': { description: Policy configuration }
+    put:
+      summary: Update policies
+      responses:
+        '200': { description: Updated }
+        '422': { description: Validation error }
+  /agents/authorize:
+    post:
+      summary: Request a controlled-agent allocation
+      description: Fails closed if the budget state is unavailable or too stale.
+      responses:
+        '200': { description: Allowed or denied decision }
+        '409': { description: Idempotency/allocation conflict }
+        '503': { description: Unable to evaluate safely }
+  /backups:
+    get:
+      summary: List backups
+      responses:
+        '200': { description: Backup list }
+    post:
+      summary: Create a manual backup
+      responses:
+        '202': { description: Backup queued or created }
+  /backups/validate:
+    post:
+      summary: Upload and validate backup without restoring
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                file: { type: string, format: binary }
+      responses:
+        '200': { description: Validation preview }
+        '422': { description: Invalid archive }
+  /exports/usage.csv:
+    get:
+      summary: Export selected usage period as CSV
+      responses:
+        '200':
+          description: CSV report
+          content:
+            text/csv: { schema: { type: string } }
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer

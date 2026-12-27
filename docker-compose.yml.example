@@ -1,0 +1,38 @@
+services:
+  aibm:
+    build: .
+    container_name: aibm
+    restart: unless-stopped
+    init: true
+    env_file:
+      - .env
+    ports:
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - ./data:/app/data
+      - ./backups:/app/backups
+    secrets:
+      - github_token
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/ready', timeout=3)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
+  otel-collector:
+    image: otel/opentelemetry-collector-contrib:<PINNED_VERSION>
+    container_name: aibm-otel
+    restart: unless-stopped
+    command: ["--config=/etc/otelcol-contrib/config.yaml"]
+    volumes:
+      - ./config/otel-collector.yaml:/etc/otelcol-contrib/config.yaml:ro
+    ports:
+      - "127.0.0.1:4318:4318"
+    depends_on:
+      aibm:
+        condition: service_healthy
+
+secrets:
+  github_token:
+    file: ./secrets/github_token.txt

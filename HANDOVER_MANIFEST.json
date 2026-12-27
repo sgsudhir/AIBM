@@ -1,0 +1,29 @@
+{
+  "package": "AIBM VS Code implementation handover",
+  "version": "0.1.0",
+  "generated_utc": "2026-12-27",
+  "format": "Markdown specifications, config examples and API contract",
+  "files": [
+    ".env.example",
+    ".gitignore",
+    "AGENTS.md",
+    "README.md",
+    "config/otel-collector.yaml.example",
+    "config/vscode-settings.example.json",
+    "docker-compose.yml.example",
+    "docs/ACCEPTANCE_CRITERIA.md",
+    "docs/API_SPEC.md",
+    "docs/ARCHITECTURE.md",
+    "docs/BACKUP_RESTORE.md",
+    "docs/DATA_MODEL.md",
+    "docs/DECISIONS_AND_REFERENCES.md",
+    "docs/IMPLEMENTATION_PLAN.md",
+    "docs/POLICY_AND_BUDGET.md",
+    "docs/PROJECT_SPEC.md",
+    "docs/SECURITY_PRIVACY.md",
+    "docs/UI_SPEC.md",
+    "examples/docker-compose.yml.example",
+    "examples/openapi.yaml",
+    "prompts/PHASE_0_AND_1_PROMPT.md"
+  ]
+}

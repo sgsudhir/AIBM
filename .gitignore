@@ -1,0 +1,15 @@
+
+.env
+secrets/
+data/
+backups/
+*.db
+*.db-wal
+*.db-shm
+__pycache__/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.venv/
+dist/
+build/
