@@ -39,6 +39,9 @@ available before unlocking the dashboard.
    Code Command Palette, or download and extract the ZIP. Select **File → Open Folder**, choose
    the repository, then open **Terminal → New Terminal**. Run the commands below from that folder.
 
+Shell examples use fenced `bash` blocks so GitHub and other Markdown renderers apply command
+syntax highlighting. Keep the `bash` language tag when editing or adding shell command examples.
+
 Check the prerequisites:
 
 ```bash
@@ -130,6 +133,8 @@ Do not use the local OTLP receiver with untrusted senders.
 Billing periods use UTC. Plan defaults include monthly Pro+ at USD 39, 3,900 base plus 3,100 flex
 credits and USD 0.01 per credit; confirm GitHub's current terms and your own account before using
 these defaults. Full precision is retained for accounting, even though the UI displays two decimals.
+GitHub billing refreshes every 300 seconds by default; set
+`AIBM_BILLING_POLL_INTERVAL_SECONDS=0` to disable automatic polling.
 
 ### 5. Optional telemetry
 

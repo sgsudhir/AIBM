@@ -20,6 +20,7 @@ from aibm.models import (
     billing_items,
     billing_snapshots,
     otel_metric_points,
+    sessions,
 )
 from aibm.models import (
     model_usage as model_usage_table,
@@ -178,6 +179,38 @@ def test_controlled_agent_usage_and_status(app_context: tuple[TestClient, Engine
     assert status.status_code == 200
     assert status.json()["allocation_id"] == "alloc-test"
     assert status.json()["status"] == "active"
+
+
+def test_session_detail_serializes_timestamps(app_context: tuple[TestClient, Engine]) -> None:
+    client, engine = app_context
+    started_at = datetime(2026, 12, 29, 0, 0, tzinfo=UTC)
+    with engine.begin() as connection:
+        connection.execute(
+            sessions.insert().values(
+                id="session-detail-test",
+                external_session_id="external-session-detail-test",
+                source="vscode_extension",
+                project_key="AIBM",
+                agent_name="Copilot",
+                model_summary="test-model",
+                started_at=started_at,
+                last_seen_at=started_at,
+                ended_at=None,
+                input_tokens=0,
+                output_tokens=0,
+                cached_tokens=0,
+                estimated_credits=Decimal("0"),
+                estimated_credits_available=False,
+                attribution_confidence="direct",
+                status="active",
+            )
+        )
+
+    response = client.get("/api/v1/usage/sessions/session-detail-test")
+
+    assert response.status_code == 200
+    assert response.json()["session"]["started_at"] == "2026-12-29T00:00:00+00:00"
+    assert response.json()["events"] == []
 
 
 def test_dashboard_separates_consumed_credits_from_discount_and_billable_net(

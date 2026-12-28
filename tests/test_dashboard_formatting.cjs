@@ -4,7 +4,7 @@ const path = require("node:path");
 const test = require("node:test");
 const vm = require("node:vm");
 
-function dashboard(responses) {
+function dashboard(responses, helpBlocks = []) {
   const elements = new Map();
   function element(selector) {
     if (!elements.has(selector)) {
@@ -25,7 +25,7 @@ function dashboard(responses) {
     document: {
       documentElement: { dataset: {} },
       querySelector: element,
-      querySelectorAll: () => [],
+      querySelectorAll: (selector) => selector === ".help-guide pre > code" ? helpBlocks : [],
     },
     localStorage: { getItem: () => null, setItem() {} },
     window: { matchMedia: () => ({ matches: false }) },
@@ -103,6 +103,33 @@ test("help is available while locked and theme changes preserve icon markup", ()
   assert.equal(element("#theme-toggle").innerHTML, "<svg></svg>");
   context.switchView("overview");
   assert.equal(element("#dashboard-unlock").hidden, false);
+});
+
+test("help command and JSON snippets receive safe syntax highlighting", () => {
+  const helpBlocks = [
+    {
+      textContent: 'docker compose up --detach\nexport AIBM_PATH="$PWD/data"\nPYTHONPATH=src python3 scripts/configure-github-billing.py',
+      classList: { add(value) { this.language = value; } },
+      innerHTML: "",
+    },
+    {
+      textContent: '{\n  "enabled": true,\n  "endpoint": "https://127.0.0.1"\n}',
+      classList: { add(value) { this.language = value; } },
+      innerHTML: "",
+    },
+  ];
+  const { context } = dashboard({}, helpBlocks);
+
+  context.highlightHelpCodeBlocks();
+
+  assert.equal(helpBlocks[0].classList.language, "language-bash");
+  assert.match(helpBlocks[0].innerHTML, /class="code-command">docker<\/span>/);
+  assert.match(helpBlocks[0].innerHTML, /class="code-flag">--detach<\/span>/);
+  assert.match(helpBlocks[0].innerHTML, /class="code-variable">AIBM_PATH<\/span>/);
+  assert.doesNotMatch(helpBlocks[0].innerHTML, /class="code-flag">-github/);
+  assert.match(helpBlocks[1].innerHTML, /class="code-key">&quot;enabled&quot;<\/span>/);
+  assert.match(helpBlocks[1].innerHTML, /class="code-literal">true<\/span>/);
+  assert.match(helpBlocks[1].innerHTML, /class="code-string">&quot;https:\/\/127\.0\.0\.1&quot;<\/span>/);
 });
 
 test("missing billing data does not appear as zero consumption or full remaining allowance", async () => {

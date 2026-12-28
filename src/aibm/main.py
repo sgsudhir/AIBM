@@ -9,6 +9,7 @@ from typing import Any
 
 from alembic.util import CommandError
 from fastapi import Depends, FastAPI, Header, Request, status
+from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import HTMLResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
@@ -830,7 +831,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     }
                 },
             )
-        return JSONResponse(content=detail)
+        return JSONResponse(content=jsonable_encoder(detail))
 
     @app.get("/api/v1/settings", dependencies=[require_admin])
     async def settings_get() -> dict[str, object]:

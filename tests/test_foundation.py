@@ -81,6 +81,10 @@ def test_settings_validate_timeout(monkeypatch: pytest.MonkeyPatch) -> None:
         Settings()
 
 
+def test_billing_poll_defaults_to_five_minutes() -> None:
+    assert Settings().billing_poll_interval_seconds == 300
+
+
 def test_logs_do_not_include_messages_arguments_or_exception_content() -> None:
     formatter = SafeJsonFormatter()
     record = logging.LogRecord(

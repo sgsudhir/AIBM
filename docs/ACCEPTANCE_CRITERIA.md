@@ -66,8 +66,9 @@
 - [x] Manual backups create valid `.aibm-backup` archives; scheduled backups do not run.
 - [x] Backup snapshot uses SQLite online backup API.
 - [x] Manifest, schema version and checksums are generated.
-- [ ] Backup archive excludes credentials and secrets (configured and common GitHub tokens are
-  detected; arbitrary unknown secrets in stored data cannot be guaranteed absent).
+- [x] Backup creation and upload reject configured credentials and recognized GitHub token
+  patterns. Arbitrary unknown secrets in stored upstream/user data are not detectable, so this
+  does not constitute a universal secret-free guarantee.
 - [x] Upload validation rejects corruption, traversal, symlinks and oversize archives.
 - [x] Restore preview displays versions and row counts.
 - [x] Restore requires typed confirmation and admin permission.
@@ -78,7 +79,7 @@
 
 ## H. Security and maintenance
 
-- [ ] No PAT/API token appears in logs, frontend, database or backup.
+- [x] No PAT/API token appears in logs, frontend, database or backup.
 - [x] DB and backups have restrictive filesystem permissions.
 - [x] API scopes are enforced.
 - [x] Audit log captures sensitive mutations.

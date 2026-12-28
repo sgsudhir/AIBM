@@ -18,7 +18,7 @@ class Settings(BaseSettings):
     github_pat: str = Field(default="", repr=False)
     github_api_version: str = "2026-03-10"
     github_api_base_url: str = "https://api.github.com"
-    billing_poll_interval_seconds: int = Field(default=900, ge=0, le=86400)
+    billing_poll_interval_seconds: int = Field(default=300, ge=0, le=86400)
     billing_stale_after_minutes: int = Field(default=120, ge=1, le=10080)
     fx_api_key: SecretStr | None = None
     fx_poll_interval_seconds: int = Field(default=3600, ge=3600, le=86400)

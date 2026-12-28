@@ -144,6 +144,20 @@ input, select { border: 1px solid var(--divider); background: var(--surface); co
 .help-guide li { margin-bottom: 8px; }
 .help-guide :not(pre) > code { overflow-wrap: anywhere; }
 .help-guide pre { padding: 14px; overflow-x: auto; background: var(--page); border: 1px solid var(--divider); border-radius: 8px; font-size: 13px; line-height: 1.5; }
+.help-guide pre code { color: var(--text); }
+.help-guide .code-command { color: #176b3a; font-weight: 600; }
+.help-guide .code-flag, .help-guide .code-operator { color: #8a5b00; }
+.help-guide .code-string { color: #7b3fb3; }
+.help-guide .code-variable, .help-guide .code-key { color: #0759a5; }
+.help-guide .code-comment { color: var(--muted); font-style: italic; }
+.help-guide .code-literal { color: #a13d32; }
+[data-theme="dark"] .help-guide .code-command { color: #8fcea3; }
+[data-theme="dark"] .help-guide .code-flag,
+[data-theme="dark"] .help-guide .code-operator { color: #e4c078; }
+[data-theme="dark"] .help-guide .code-string { color: #d3a9f2; }
+[data-theme="dark"] .help-guide .code-variable,
+[data-theme="dark"] .help-guide .code-key { color: #85baff; }
+[data-theme="dark"] .help-guide .code-literal { color: #f09a90; }
 summary { cursor: pointer; font-weight: 600; }
 details[open] summary { margin-bottom: 16px; }
 

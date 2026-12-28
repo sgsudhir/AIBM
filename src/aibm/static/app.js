@@ -30,6 +30,37 @@ function escapeHtml(value) {
     .replaceAll("'", "&#039;");
 }
 
+function highlightHelpCodeBlocks() {
+  const shellPattern = /(^[ \t]*#.*$)|("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')|(\$\{[^}]+\}|\$[A-Za-z_][A-Za-z0-9_]*)|((?<![\w./])--?[A-Za-z][A-Za-z0-9-]*)|(&&|\|\||[|<>])|(\b[A-Z][A-Z0-9_]*(?==))|\b(docker|python3?|openssl|umask|set|printf|export|awk|code|copilot|git|curl|mkdir|cd|sudo|env|rm|cp|mv|tar|find|node)\b/gm;
+  const jsonPattern = /("(?:\\.|[^"\\])*"(?=\s*:))|("(?:\\.|[^"\\])*")|(\b(?:true|false|null)\b)|([{}[\],:])/g;
+
+  for (const code of document.querySelectorAll(".help-guide pre > code")) {
+    const source = code.textContent;
+    const isJson = source.trimStart().startsWith("{");
+    code.classList.add(isJson ? "language-json" : "language-bash");
+    const pattern = isJson ? jsonPattern : shellPattern;
+    let output = "";
+    let cursor = 0;
+    for (const match of source.matchAll(pattern)) {
+      output += escapeHtml(source.slice(cursor, match.index));
+      const token = match[0];
+      const category = isJson
+        ? match[1] ? "key" : match[2] ? "string" : match[3] ? "literal" : "operator"
+        : match[1] ? "comment"
+          : match[2] ? "string"
+            : match[3] ? "variable"
+              : match[4] ? "flag"
+                : match[5] ? "operator"
+                  : match[6] ? "variable"
+                    : "command";
+      output += `<span class="code-${category}">${escapeHtml(token)}</span>`;
+      cursor = match.index + token.length;
+    }
+    output += escapeHtml(source.slice(cursor));
+    code.innerHTML = output;
+  }
+}
+
 async function api(path, options = {}) {
   const response = await fetch(path, {
     ...options,
@@ -583,4 +614,5 @@ document.querySelector("#csv-export").addEventListener("submit", async (event) =
   }
 });
 
+highlightHelpCodeBlocks();
 switchView("overview");

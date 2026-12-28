@@ -100,8 +100,11 @@ of arbitrary secrets embedded in stored upstream or user data; see `BACKUP_RESTO
 - [x] Update README and examples to match the implemented behavior.
 
 **Exit:** all acceptance criteria pass; known limitations are documented.
-Live account-specific GitHub billing has been verified with a configured personal PAT. Real VS
-Code Copilot telemetry remains an operator check. The deployed Compose build, migration, loopback
-ports, health, readiness, OTel ingest, INR presentation, controlled launcher fail-closed behavior,
-and authenticated mutation rate limiting are implemented and tested. Secret scanning cannot
-prove the absence of arbitrary unknown secrets.
+Live account-specific GitHub billing has been verified with a configured personal PAT. Live
+Copilot Agent Host activity was also observed after the VS Code telemetry setup: chat, agent/tool
+spans and Copilot metrics arrived over the HTTPS collector. Those events currently persist with
+source `unknown`; the shared `github-copilot` service name does not reliably distinguish VS Code
+Agent Host from Copilot CLI, so client attribution remains limited. The deployed Compose build,
+migration, loopback ports, health, readiness, OTel ingest, INR presentation, controlled launcher
+fail-closed behavior, and authenticated mutation rate limiting are implemented and tested. Secret
+scanning cannot prove the absence of arbitrary unknown secrets.
