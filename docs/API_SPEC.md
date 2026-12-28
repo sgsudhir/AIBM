@@ -26,7 +26,7 @@ Base path: `/api/v1` (the OTel ingestion routes are standard OTLP paths at `/v1/
 | GET | `/usage/models` | `read` | Model breakdown |
 | GET | `/usage/sessions` | `read` | Session list/detail filter |
 | GET | `/usage/sessions/{id}` | `read` | One session and child spans |
-| GET | `/usage/agents` | `read` | Agent rollups where attributed (not yet implemented) |
+| GET | `/usage/agents` | `read` | Controlled-agent allocation rollups grouped by agent and status |
 | GET | `/billing/current` | `read` | Current period snapshot and normalized items |
 | GET | `/billing/history` | `read` | Prior periods/snapshots |
 | POST | `/billing/refresh` | `admin` | Request a manual GitHub poll |
@@ -96,7 +96,7 @@ Authorization must be transactional and must fail closed if budget data is stale
 | GET | `/agents/{id}/allocation` | `budget:request` | Read current allocation |
 | POST | `/agents/{id}/allocation/complete` | `budget:request` | Close allocation and submit final session metrics |
 | POST | `/agents/{id}/allocation/revoke` | `budget:admin` | Revoke allocation |
-| GET | `/agents/{id}/status` | `read` | Running/known state reported by controlled runner (not yet implemented) |
+| GET | `/agents/{id}/status` | `read` | Allocation status and heartbeat data; requires `allocation_id` query parameter |
 
 Do not expose a generic remote process-kill API in v1. The controlled local launcher owns process termination and polls AIBM for allocation state. AIBM records stop/revoke requests; the runner enforces them.
 

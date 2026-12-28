@@ -65,7 +65,10 @@ def test_open_exchange_rates_fetch_stores_decimal_snapshot_without_key(
         return FakeResponse({"base": "USD", "timestamp": timestamp, "rates": {"INR": 83.123456}})
 
     monkeypatch.setattr("aibm.exchange_rates.request.urlopen", fake_urlopen)
-    settings = Settings(database_path=Path(str(engine.url.database)), fx_api_key="app-id-secret")
+    settings = Settings(
+        database_path=Path(str(engine.url.database)),
+        fx_api_key=SecretStr("app-id-secret"),
+    )
 
     rate = refresh_exchange_rate(engine, settings)
 
@@ -85,7 +88,10 @@ def test_provider_failure_preserves_last_rate_and_reports_safe_status(
     engine: Engine, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     timestamp = int(datetime.now(UTC).timestamp()) - 60
-    settings = Settings(database_path=Path(str(engine.url.database)), fx_api_key="private-app-id")
+    settings = Settings(
+        database_path=Path(str(engine.url.database)),
+        fx_api_key=SecretStr("private-app-id"),
+    )
     monkeypatch.setattr(
         "aibm.exchange_rates.request.urlopen",
         lambda *_args, **_kwargs: FakeResponse(

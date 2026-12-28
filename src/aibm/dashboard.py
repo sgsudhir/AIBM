@@ -7,6 +7,7 @@ from sqlalchemy import Engine, desc, func, select
 
 from aibm.accounting import add_exact, calendar_month
 from aibm.models import (
+    agent_allocations,
     billing_items,
     billing_snapshots,
     otel_metric_points,
@@ -181,6 +182,35 @@ def model_usage(engine: Engine, *, at: datetime | None = None) -> dict[str, obje
             )
         ],
     }
+
+
+def agent_usage(engine: Engine) -> list[dict[str, object]]:
+    with engine.connect() as connection:
+        rows = connection.execute(
+            select(
+                agent_allocations.c.agent_id,
+                agent_allocations.c.status,
+                func.count().label("allocations"),
+                func.coalesce(func.sum(agent_allocations.c.reserved_credits), 0).label(
+                    "reserved_credits"
+                ),
+                func.coalesce(func.sum(agent_allocations.c.consumed_estimate_credits), 0).label(
+                    "consumed_estimate_credits"
+                ),
+            )
+            .group_by(agent_allocations.c.agent_id, agent_allocations.c.status)
+            .order_by(agent_allocations.c.agent_id, agent_allocations.c.status)
+        ).all()
+    return [
+        {
+            "agent_id": row.agent_id,
+            "status": row.status,
+            "allocations": row.allocations,
+            "reserved_credits": str(row.reserved_credits),
+            "consumed_estimate_credits": str(row.consumed_estimate_credits),
+        }
+        for row in rows
+    ]
 
 
 def last_telemetry_received(engine: Engine) -> datetime | None:

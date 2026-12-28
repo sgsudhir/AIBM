@@ -37,6 +37,7 @@ from aibm.budgets import (
 )
 from aibm.config import BudgetPolicySettings, PlanSettings, Settings
 from aibm.dashboard import (
+    agent_usage,
     daily_usage,
     last_telemetry_received,
     model_usage,
@@ -581,6 +582,43 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             }
         )
 
+    @app.get("/api/v1/agents/{agent_id}/status", dependencies=[require_read])
+    async def agent_status(agent_id: str, allocation_id: str) -> Response:
+        row = await run_in_threadpool(
+            get_allocation,
+            engine,
+            agent_id=agent_id,
+            allocation_id=allocation_id,
+        )
+        if row is None:
+            return JSONResponse(
+                status_code=status.HTTP_404_NOT_FOUND,
+                content={
+                    "error": {
+                        "code": "ALLOCATION_NOT_FOUND",
+                        "message": "Allocation was not found.",
+                        "details": {},
+                    }
+                },
+            )
+        return JSONResponse(
+            content={
+                "agent_id": row["agent_id"],
+                "allocation_id": row["id"],
+                "status": row["status"],
+                "hard_expires_at": (
+                    row["hard_expires_at"].isoformat()
+                    if isinstance(row["hard_expires_at"], datetime)
+                    else row["hard_expires_at"]
+                ),
+                "heartbeat_at": (
+                    row["heartbeat_at"].isoformat()
+                    if isinstance(row["heartbeat_at"], datetime)
+                    else row["heartbeat_at"]
+                ),
+            }
+        )
+
     @app.post(
         "/api/v1/agents/{agent_id}/allocation/complete",
         dependencies=[require_mutating_agent],
@@ -762,6 +800,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.get("/api/v1/usage/models", dependencies=[require_read])
     async def usage_models() -> dict[str, object]:
         return await run_in_threadpool(model_usage, engine)
+
+    @app.get("/api/v1/usage/agents", dependencies=[require_read])
+    async def usage_agents() -> list[dict[str, object]]:
+        return await run_in_threadpool(agent_usage, engine)
 
     @app.get("/api/v1/usage/sessions", dependencies=[require_read])
     async def usage_sessions(

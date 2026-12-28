@@ -57,7 +57,7 @@ def test_stop_managed_process_escalates_to_sigkill(
         def wait(self, timeout: float | None = None) -> int:
             self.wait_count += 1
             if self.wait_count == 1:
-                raise subprocess.TimeoutExpired("copilot", timeout)
+                raise subprocess.TimeoutExpired("copilot", timeout if timeout is not None else 1.0)
             assert timeout is None
             return 137
 

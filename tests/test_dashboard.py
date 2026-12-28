@@ -16,6 +16,7 @@ from aibm.dashboard import model_usage
 from aibm.database import create_database_engine
 from aibm.exchange_rates import save_manual_rate
 from aibm.models import (
+    agent_allocations,
     billing_items,
     billing_snapshots,
     otel_metric_points,
@@ -100,6 +101,14 @@ def test_dashboard_reporting_empty_states(app_context: tuple[TestClient, Engine]
     assert models.status_code == 200
     assert models.json() == {"official": [], "estimated": []}
 
+    agents = client.get("/api/v1/usage/agents")
+    assert agents.status_code == 200
+    assert agents.json() == []
+    assert (
+        client.get("/api/v1/agents/missing/status", params={"allocation_id": "missing"}).status_code
+        == 404
+    )
+
     sessions = client.get("/api/v1/usage/sessions")
     assert sessions.status_code == 200
     assert sessions.json() == []
@@ -126,6 +135,49 @@ def test_dashboard_reports_dated_inr_primary_values(
     assert body["usage_value_inr"] == "0.0000"
     assert body["exchange_rate"] == "83.25"
     assert body["exchange_rate_date"] == "2026-06-15"
+
+
+def test_controlled_agent_usage_and_status(app_context: tuple[TestClient, Engine]) -> None:
+    client, engine = app_context
+    now = datetime.now(UTC)
+    with engine.begin() as connection:
+        connection.execute(
+            agent_allocations.insert().values(
+                id="alloc-test",
+                agent_id="test-agent",
+                project_key="test-project",
+                requested_credits=Decimal("25"),
+                reserved_credits=Decimal("20"),
+                consumed_estimate_credits=Decimal("5"),
+                status="active",
+                purpose="Test controlled run",
+                created_at=now,
+                expires_at=now + timedelta(minutes=30),
+                hard_expires_at=now + timedelta(minutes=45),
+                updated_at=now,
+                heartbeat_at=now,
+            )
+        )
+
+    agents = client.get("/api/v1/usage/agents")
+    assert agents.status_code == 200
+    assert agents.json() == [
+        {
+            "agent_id": "test-agent",
+            "status": "active",
+            "allocations": 1,
+            "reserved_credits": "20",
+            "consumed_estimate_credits": "5",
+        }
+    ]
+
+    status = client.get(
+        "/api/v1/agents/test-agent/status",
+        params={"allocation_id": "alloc-test"},
+    )
+    assert status.status_code == 200
+    assert status.json()["allocation_id"] == "alloc-test"
+    assert status.json()["status"] == "active"
 
 
 def test_dashboard_separates_consumed_credits_from_discount_and_billable_net(
