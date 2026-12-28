@@ -5,7 +5,8 @@
 - **Subscription expense:** fixed plan fee, default USD 39/month for monthly Pro+.
 - **Included allowance:** configured 7,000 AI Credits per calendar month, comprising 3,900 base + 3,100 flex.
 - **Usage value:** consumed AI Credits multiplied by USD 0.01. This measures the model-usage value, not the subscription invoice.
-- **Additional billed usage:** any amount a verified GitHub billing source explicitly reports as chargeable beyond included allowance or for separately purchased credits. The AI-credit usage report may show model usage value, which is not automatically a card charge. If no authoritative charge figure is available, display `unknown`/`not reported`, never zero by default. Do not infer this from usage value alone.
+- **Consumed credits:** sum GitHub `grossQuantity` for AI-credit items. `discountQuantity` is the included/discounted portion; `netQuantity` is the billable remainder, not total consumption.
+- **Additional billed usage:** use GitHub `netAmount` only when explicitly returned; GitHub documents it as the billable amount after discounts. If no authoritative charge figure is available, display `unknown`/`not reported`, never zero by default. Do not infer this from usage value alone.
 - **OTel estimate:** local session-level estimate/telemetry, not the account billing ledger.
 
 ## 2. Credit facts and reset
@@ -28,8 +29,9 @@ Base is applied before flex. Allowance resets at 00:00 UTC on the first day of e
 - Primary dashboard currency: INR.
 - Secondary currency: USD.
 - Store USD/INR rate snapshots with source and observation timestamp.
-- Default provider: Frankfurter v2 pair endpoint `https://api.frankfurter.dev/v2/rate/USD/INR` (no API key); refresh at most once daily and cache the returned observation date. This is a published reference rate, not a live trading quote or the card issuer settlement rate.
+- With `AIBM_FX_API_KEY`, use Open Exchange Rates' latest USD/INR feed at most hourly. Without a key, use Frankfurter v2 `https://api.frankfurter.dev/v2/rate/USD/INR` at most daily. Both are indicative data, not tick-level trading quotes or card issuer settlement rates.
 - Allow manual override and provider disablement from Settings.
+- Keep the last valid rate active on provider failure and show its observation time and latest refresh error.
 - Historical financial displays use the exchange rate recorded for that snapshot/transaction; do not revalue the past silently.
 - A missing current rate must not block credit accounting. Display the last known rate and its age, or show USD only.
 
@@ -68,12 +70,14 @@ The launcher should use a conservative buffer because native/provider telemetry 
 - API authorization for custom controlled launchers.
 - Allocation reservation/release.
 - Launcher stopping a CLI process that it started and supervises.
+- Enforcing the original allocation hard deadline; heartbeat leases cannot renew past it.
 - Denial of future controlled sessions.
 - Dashboard alerts and approval requirements.
 
 ### Not enforceable by AIBM in v1
 - Blocking a request sent internally by the native VS Code Copilot extension.
 - Reliably interrupting a native VS Code session at an exact credit boundary.
+- Stopping a controlled CLI process at an exact consumed-credit boundary when GitHub CLI telemetry does not provide a verified per-run credit total.
 - Changing model selection inside every native Copilot runtime.
 - Changing GitHub account-level overage settings through the local service.
 
@@ -82,7 +86,11 @@ Native VS Code/CLI activity that bypasses the controlled launcher is monitored a
 ## 7. Staleness and safe operation
 
 - Define `billing_stale_after_minutes` (default 120) and expose it in settings.
-- If billing data is stale, show a warning and conservatively subtract recent observed usage not yet reconciled, with a configured safety margin.
+- If billing data is stale, show a warning and deny new controlled runs. Unreconciled OTel
+  observations cannot reliably be separated from billing in the current implementation, so they
+  are not added to reported usage or subtracted as if known to be non-overlapping.
+- `stale_safety_margin_percent` remains configurable but currently has no effect while stale
+  billing blocks controlled-agent authorization.
 - If billing has never succeeded, do not authorize new controlled runs unless the operator explicitly enables a documented bootstrap mode with a small hard cap.
 - If budget state, DB or policy evaluation fails, deny new authorizations (fail closed).
 - Do not assume missing telemetry means zero usage.

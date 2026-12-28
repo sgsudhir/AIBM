@@ -1,0 +1,20 @@
+{
+  "resourceMetrics": [{
+    "resource": {"attributes": [{"key": "service.name", "value": {"stringValue": "aibm-copilot-cli"}}]},
+    "scopeMetrics": [{
+      "metrics": [{
+        "name": "gen_ai.client.inference.usage.input_tokens",
+        "unit": "{token}",
+        "sum": {
+          "dataPoints": [{
+            "startTimeUnixNano": "1767225599000000000",
+            "timeUnixNano": "1767225600000000000",
+            "asInt": "101"
+          }],
+          "aggregationTemporality": "AGGREGATION_TEMPORALITY_CUMULATIVE",
+          "isMonotonic": true
+        }
+      }]
+    }]
+  }]
+}

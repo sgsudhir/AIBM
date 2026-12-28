@@ -1,0 +1,11 @@
+services:
+  otel-collector:
+    user: "${AIBM_OTEL_UID:-1000}:${AIBM_OTEL_GID:-1000}"
+    command:
+      - "--config=/etc/otelcol-contrib/config.yaml"
+      - "--config=/etc/otelcol-contrib/tls.yaml"
+    volumes:
+      - ./config/otel-collector-tls.yaml.example:/etc/otelcol-contrib/tls.yaml:ro
+      - "${AIBM_OTEL_TLS_DIR:-./secrets/otel}:/etc/aibm-tls:ro"
+    ports:
+      - "127.0.0.1:4319:4319"

@@ -1,0 +1,19 @@
+{
+  "resourceMetrics": [{
+    "resource": {"attributes": [{"key": "service.name", "value": {"stringValue": "copilot-chat"}}]},
+    "scopeMetrics": [{
+      "metrics": [{
+        "name": "copilot_chat.session.count",
+        "sum": {
+          "dataPoints": [{
+            "startTimeUnixNano": "1767225599000000000",
+            "timeUnixNano": "1767225600000000000",
+            "asDouble": 1.0
+          }],
+          "aggregationTemporality": "AGGREGATION_TEMPORALITY_CUMULATIVE",
+          "isMonotonic": true
+        }
+      }]
+    }]
+  }]
+}

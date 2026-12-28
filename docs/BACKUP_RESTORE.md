@@ -36,11 +36,15 @@ The archive can omit leading whitespace shown above; `database.sqlite` must be a
     "usage_events": 1840,
     "billing_snapshots": 22
   },
+  "data_period_start": "2026-12-01T10:00:00Z",
+  "data_period_end": "2026-12-27T09:00:00Z",
   "includes_secrets": false
 }
 ```
 
 Values are examples. The manifest must be generated from the actual backup and must not contain credentials, PATs or API tokens.
+The nullable observation period covers session start/last-seen, usage event and billing snapshot
+times. It is not a billing-period total.
 
 ## 3. Creating a consistent backup
 
@@ -52,13 +56,12 @@ Values are examples. The manifest must be generated from the actual backup and m
 - Write to a temporary file and atomically rename to final destination only after validation.
 - Save a `backup_history` row with path, type, size, hash, schema version and result.
 
-## 4. Backup schedule and retention defaults
+## 4. Manual backups
 
-- Manual backup from Settings.
-- Scheduled nightly backup at 02:30 `Asia/Kolkata` by default (configurable).
-- Keep last 7 daily backups, 4 weekly backups and 6 monthly backups by default.
-- Keep a pre-restore backup until the operator explicitly deletes it or it expires under a separately defined retention rule; do not prune the most recent pre-restore safety copy as part of the ordinary daily rotation.
-- Backup directory is persistent and outside the database file path, e.g. `/app/backups` mounted to `./backups` on the host.
+- Create and download backups manually from Settings; there is no backup schedule or automatic pruning.
+- Keep the required automatic pre-restore safety backup.
+- Preserve existing archives and history, including backups made by older scheduled versions.
+- The backup directory is persistent and outside the database file path; Compose uses a named volume.
 
 ## 5. Upload and validation workflow
 
@@ -78,6 +81,10 @@ Validation steps:
 
 A backup made by a newer app/schema version that this installation cannot read must be rejected. Supported older schemas may be migrated forward in the staging area before restore. Never downgrade the active DB schema.
 
+Current implementation accepts only the exact current application and schema versions; it does
+not migrate older archives. Staging is process-local and is invalidated on restart. The operator
+must validate an archive again after restarting.
+
 ## 6. Restore workflow
 
 Restore is destructive and must require a second explicit confirmation.
@@ -86,13 +93,13 @@ Restore is destructive and must require a second explicit confirmation.
 2. UI displays the backup preview and warns that current data will be replaced.
 3. Operator types `RESTORE DATABASE` and confirms.
 4. App enters maintenance mode and rejects all non-read-only writes, including new agent allocations and scheduled billing writes.
-5. Stop/pause scheduled tasks and wait for in-flight DB transactions to finish.
+5. Pause background writes and wait for in-flight DB transactions to finish.
 6. Create a verified automatic `pre_restore` backup of the current database using the online backup API.
 7. Checkpoint WAL and close/dispose all SQLAlchemy connections.
 8. Copy staged DB to a temporary file in the same filesystem as active DB; validate integrity and schema again.
 9. Atomically replace active DB file. Preserve the previous file as a safety artifact until restore verification succeeds.
 10. Reinitialize database engine/session factory, run supported migrations, and perform a small read/write verification transaction.
-11. Record restore result in audit log and backup history. Resume scheduler and normal API writes only after verification succeeds.
+11. Record restore result in audit log and backup history. Resume background writes and normal API writes only after verification succeeds.
 12. On failure, restore the pre-restore database atomically and return to normal service if possible; otherwise remain in maintenance mode and report recovery instructions.
 
 Run one application worker in v1 to make maintenance and restore coordination predictable. The restore coordinator must be protected by a process-wide lock. Do not run restore by directly deleting the active DB while a SQLAlchemy connection is open.
@@ -109,6 +116,12 @@ CSV exports must identify whether a numeric field is official GitHub billing dat
 ## 8. Secrets and privacy
 
 Never include `.env`, GitHub PAT, AIBM API tokens, cookies, session signing keys or Docker secrets in the archive. Secrets are configured separately after restore. The manifest must explicitly state `includes_secrets: false`.
+
+The archive contains only the database snapshot and generated metadata, not configuration files.
+Creation and upload fail when a configured GitHub/API token or a common GitHub token pattern
+is found in the snapshot. This scan cannot recognize every unknown credential or arbitrary secret
+that a user or an upstream response might have put into database fields. Do not enter secrets in
+those fields, review raw upstream data practices, and protect backup files as sensitive data.
 
 Prompt/response content must not exist in the database, so it cannot appear in backups.
 

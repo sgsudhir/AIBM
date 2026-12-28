@@ -1,3 +1,5 @@
+# Historical, non-functional target example. Use the root docker-compose.yml instead.
+# The current app does not load a GitHub PAT from a Docker secret file.
 services:
   aibm:
     build: .

@@ -1,0 +1,50 @@
+services:
+  aibm:
+    build: .
+    restart: unless-stopped
+    init: true
+    environment:
+      AIBM_DATABASE_PATH: /app/data/aibm.db
+      AIBM_SQLITE_BUSY_TIMEOUT_MS: ${AIBM_SQLITE_BUSY_TIMEOUT_MS:-5000}
+      AIBM_GITHUB_USERNAME: ${AIBM_GITHUB_USERNAME:-}
+      AIBM_GITHUB_PAT: ${AIBM_GITHUB_PAT:-}
+      AIBM_GITHUB_API_VERSION: ${AIBM_GITHUB_API_VERSION:-2026-03-10}
+      AIBM_GITHUB_API_BASE_URL: ${AIBM_GITHUB_API_BASE_URL:-https://api.github.com}
+      AIBM_BILLING_POLL_INTERVAL_SECONDS: ${AIBM_BILLING_POLL_INTERVAL_SECONDS:-900}
+      AIBM_BILLING_STALE_AFTER_MINUTES: ${AIBM_BILLING_STALE_AFTER_MINUTES:-120}
+      AIBM_FX_API_KEY: ${AIBM_FX_API_KEY:-}
+      AIBM_FX_POLL_INTERVAL_SECONDS: ${AIBM_FX_POLL_INTERVAL_SECONDS:-3600}
+      AIBM_BOOTSTRAP_AUTHORIZATION_ENABLED: ${AIBM_BOOTSTRAP_AUTHORIZATION_ENABLED:-false}
+      AIBM_BOOTSTRAP_HARD_CAP_CREDITS: ${AIBM_BOOTSTRAP_HARD_CAP_CREDITS:-100}
+      AIBM_BACKUP_ADMIN_TOKEN: ${AIBM_BACKUP_ADMIN_TOKEN:-}
+      AIBM_API_READ_TOKEN: ${AIBM_API_READ_TOKEN:-}
+      AIBM_API_AGENT_TOKEN: ${AIBM_API_AGENT_TOKEN:-}
+      AIBM_API_MUTATION_LIMIT_PER_MINUTE: ${AIBM_API_MUTATION_LIMIT_PER_MINUTE:-30}
+      AIBM_BACKUP_MAX_BYTES: ${AIBM_BACKUP_MAX_BYTES:-262144000}
+    ports:
+      - "127.0.0.1:${AIBM_HOST_PORT:-8080}:8080"
+    volumes:
+      - aibm_data:/app/data
+      - aibm_backups:/app/backups
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/ready', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+  otel-collector:
+    image: otel/opentelemetry-collector-contrib:0.123.0@sha256:e39311df1f3d941923c00da79ac7ba6269124a870ee87e3c3ad24d60f8aee4d2
+    restart: unless-stopped
+    command: ["--config=/etc/otelcol-contrib/config.yaml"]
+    volumes:
+      - ./config/otel-collector.yaml.example:/etc/otelcol-contrib/config.yaml:ro
+    ports:
+      - "127.0.0.1:${AIBM_OTLP_HOST_PORT:-4318}:4318"
+    depends_on:
+      aibm:
+        condition: service_healthy
+
+volumes:
+  aibm_data:
+  aibm_backups:

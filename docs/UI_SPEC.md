@@ -46,6 +46,8 @@ Do not bundle SF Pro or other proprietary font files. Establish a clear scale: 1
 - Icons should be simple line icons from a small consistent icon set or CSS; no emoji icons in the main interface.
 - Charts should have subtle grid lines, restrained series colors, readable labels and no gradient fills.
 - Use tabular numerals for credits and currency.
+- Show credit amounts, currency amounts and percentages to two decimal places. This is display
+  formatting only: keep full precision in accounting, API responses, exports and editable inputs.
 
 ## 3. Navigation
 
@@ -53,7 +55,8 @@ Do not bundle SF Pro or other proprietary font files. Establish a clear scale: 1
 2. **Usage** — daily trends and model mix.
 3. **Sessions** — session list, details and attribution confidence.
 4. **Budget** — allowance, thresholds, allocations and policy.
-5. **Settings** — GitHub connection, exchange rate, telemetry, backup/restore and retention.
+5. **Settings** — GitHub connection, plan and manual backup/restore.
+6. **Help** — complete installation, operation, optional telemetry and recovery guide, available before unlocking.
 
 Avoid nested menus for v1.
 
@@ -71,6 +74,7 @@ Below the fold:
 - Model usage table.
 - Recent sessions with client source and attribution confidence.
 - One clear alert area for stale data, threshold warning or integration errors.
+- Icon-only, accessibly labelled theme, lock and billing refresh actions.
 
 Do not imply OTel-derived session estimates are exact account billing values.
 
@@ -89,16 +93,18 @@ Show base, flex and total allowance separately; consumed and remaining; active a
 Sections:
 - GitHub account / PAT connection status (never reveal secret after save).
 - Plan and allowance settings.
-- USD/INR exchange rate, source/observation date and manual override.
+- USD/INR exchange rate, source/observation timestamp, automatic/manual/disabled mode, refresh
+  status and manual override. Clearly label hourly rates as indicative, not trading or settlement
+  rates.
 - OTel connection status and setup instructions.
 - Polling and data-retention settings.
-- Backup schedule, retention and backup history.
+- Manual backup creation and download; no backup scheduling or automatic retention.
 - Database import/restore.
 
 ## 8. Backup/restore UI
 
 - Button: `Create backup`.
-- Button: `Download latest backup`.
+- Button: `Download latest manual backup`.
 - Upload control accepts only `.aibm-backup`.
 - Upload first validates and shows a preview: created date, AIBM version, schema version, database integrity, checksum and record counts.
 - Restore is a separate explicit destructive action. Require a typed confirmation phrase such as `RESTORE DATABASE`.

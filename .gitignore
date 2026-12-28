@@ -1,6 +1,12 @@
 
 .env
+.env.*
+!.env.example
 secrets/
+*.key
+*.pem
+*.p12
+*.pfx
 data/
 backups/
 *.db
@@ -13,3 +19,4 @@ __pycache__/
 .venv/
 dist/
 build/
+*.egg-info/

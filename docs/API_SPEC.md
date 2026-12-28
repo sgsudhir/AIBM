@@ -4,8 +4,12 @@ Base path: `/api/v1` (the OTel ingestion routes are standard OTLP paths at `/v1/
 
 ## 1. API conventions
 
-- Authentication: `Authorization: Bearer <AIBM_API_TOKEN>` for API clients. Dashboard uses a secure local session or a separately configured local admin token; do not put the GitHub PAT in browser storage.
-- Roles/scopes: `read`, `budget:request`, `budget:admin`, `admin`.
+- Authentication: `Authorization: Bearer <token>` for API clients. The dashboard uses the
+  administrator token in page memory only; do not put the GitHub PAT in browser storage.
+- `AIBM_API_READ_TOKEN` grants `read`; `AIBM_API_AGENT_TOKEN` grants `read` and
+  `budget:request`; `AIBM_BACKUP_ADMIN_TOKEN` grants all scopes including `budget:admin`
+  and `admin`. Tokens are optional but distinct, random and at least 32 characters when set.
+  Health and OTLP endpoints remain unauthenticated.
 - Use `401` for missing/invalid credentials, `403` for insufficient scope, `404` for missing resources, `409` for conflicts, `422` for validation errors, `429` for rate limits, `503` for unavailable/stale dependency state when authorization cannot safely proceed.
 - Error body: `{"error":{"code":"...","message":"...","details":{}}}`.
 - Paginate list endpoints with `limit` and `cursor` (or offset for v1 if simpler). Enforce a maximum page size.
@@ -22,12 +26,18 @@ Base path: `/api/v1` (the OTel ingestion routes are standard OTLP paths at `/v1/
 | GET | `/usage/models` | `read` | Model breakdown |
 | GET | `/usage/sessions` | `read` | Session list/detail filter |
 | GET | `/usage/sessions/{id}` | `read` | One session and child spans |
-| GET | `/usage/agents` | `read` | Agent rollups where attributed |
+| GET | `/usage/agents` | `read` | Agent rollups where attributed (not yet implemented) |
 | GET | `/billing/current` | `read` | Current period snapshot and normalized items |
 | GET | `/billing/history` | `read` | Prior periods/snapshots |
 | POST | `/billing/refresh` | `admin` | Request a manual GitHub poll |
+| POST | `/billing/test` | `admin` | Test the configured GitHub PAT and endpoint |
 | GET | `/settings` | `admin` | Non-secret settings only |
 | PUT | `/settings` | `admin` | Validate and update settings |
+| GET | `/exchange-rate` | `admin` | Active USD/INR rate, mode, provider and refresh status |
+| PUT | `/exchange-rate/manual` | `admin` | Save a dated manual rate and pause automatic updates |
+| POST | `/exchange-rate/automatic` | `admin` | Resume automatic updates and attempt a refresh |
+| POST | `/exchange-rate/disable` | `admin` | Disable automatic updates |
+| POST | `/exchange-rate/refresh` | `admin` | Attempt a refresh when automatic mode is active |
 | GET | `/budget/status` | `read` | Allowance, usage, reservations and policy state |
 | GET | `/budget/policies` | `read` | Current thresholds |
 | PUT | `/budget/policies` | `admin` | Update thresholds |
@@ -61,6 +71,7 @@ Success:
   "reserved_credits": "250",
   "remaining_unreserved_credits": "1750",
   "expires_at": "2026-12-27T12:30:00Z",
+  "hard_expires_at": "2026-12-27T13:00:00Z",
   "policy_state": "normal"
 }
 ```
@@ -75,7 +86,7 @@ Denial:
 }
 ```
 
-Authorization must be transactional and must fail closed if budget data is stale beyond the configured safety window or database/policy evaluation fails.
+Authorization must be transactional and must fail closed if budget data is stale beyond the configured safety window or database/policy evaluation fails. Heartbeats may renew the lease only up to `hard_expires_at`; the controlled launcher independently enforces that fixed deadline.
 
 ### Other agent endpoints
 
@@ -85,7 +96,7 @@ Authorization must be transactional and must fail closed if budget data is stale
 | GET | `/agents/{id}/allocation` | `budget:request` | Read current allocation |
 | POST | `/agents/{id}/allocation/complete` | `budget:request` | Close allocation and submit final session metrics |
 | POST | `/agents/{id}/allocation/revoke` | `budget:admin` | Revoke allocation |
-| GET | `/agents/{id}/status` | `read` | Running/known state reported by controlled runner |
+| GET | `/agents/{id}/status` | `read` | Running/known state reported by controlled runner (not yet implemented) |
 
 Do not expose a generic remote process-kill API in v1. The controlled local launcher owns process termination and polls AIBM for allocation state. AIBM records stop/revoke requests; the runner enforces them.
 
@@ -103,9 +114,25 @@ Accept reported metrics as telemetry supplement only:
 }
 ```
 
-Reported usage is not authoritative GitHub billing data. Deduplicate by allocation and idempotency key.
+`reported_credits` is optional. When unavailable, persist `consumed_estimate_credits` as null rather than zero. Reported usage is not authoritative GitHub billing data. The controlled CLI launcher's documented OTel signals do not provide a verified per-run credit total; it correlates spans using `aibm.allocation.id` but does not claim credit-based auto-stop.
 
-## 4. Backup/export APIs
+## 4. Exchange-rate APIs
+
+The hourly provider is Open Exchange Rates when `AIBM_FX_API_KEY` is configured; without it,
+AIBM checks Frankfurter's no-key daily reference feed. The key is environment-only and is never
+returned by the API. `GET /exchange-rate` reports mode (`auto`, `manual`, or `disabled`), active
+snapshot/source, observation time/age, freshness status, last attempt/success and a safe error code. Provider errors
+leave the last good snapshot active.
+
+Hourly rates are indicative, not tick-level trading, card settlement or exact invoice rates.
+Manual rate updates require a decimal string and UTC observation date; saving one pauses automatic
+updates. `POST /exchange-rate/automatic` resumes the configured source and attempts a refresh.
+
+## 5. Backup/export APIs
+
+These routes require the `AIBM_BACKUP_ADMIN_TOKEN` administrator bearer token. Missing backup
+administrator configuration returns `503 BACKUP_ADMIN_NOT_CONFIGURED`; invalid credentials return
+`401` and repeated failed attempts are rate-limited.
 
 | Method | Path | Scope | Purpose |
 |---|---|---|---|
@@ -116,7 +143,25 @@ Reported usage is not authoritative GitHub billing data. Deduplicate by allocati
 | POST | `/backups/{id}/restore` | `admin` | Confirmed restore of a staged validated archive |
 | GET | `/exports/usage.csv` | `admin` | CSV export of selected usage/session period |
 
-Backup validation returns archive metadata, schema version, application version, included table summary, checksum status and compatibility status. Restore requires a second explicit confirmation and should be auditable.
+`POST /backups/validate?filename=example.aibm-backup` accepts an `application/octet-stream`
+raw archive and returns a staged ID and verified manifest. The manifest includes UTC observation
+period bounds (or null for empty data), versions and record counts. Staging does not change the
+database, and staged IDs do not survive restart. Restore accepts
+`{"confirmation":"RESTORE DATABASE"}` and creates a verified pre-restore backup before replacement.
+Only the current app/schema version is supported.
+
+CSV requires `kind=sessions|model_usage|billing_items`, plus inclusive UTC `start` and `end`
+dates (`YYYY-MM-DD`). Billing items are selected by billing month, including every snapshot for
+the selected months; repeated snapshots must not be summed as separate consumption.
+`data_source` labels provider-reported versus telemetry-derived values.
+
+Backup scheduling and its former schedule endpoint have been removed. Legacy schedule settings
+are ignored; existing backup records and archives remain untouched.
+
+`GET /billing/current` returns the last successful snapshot and its items when available,
+alongside the latest attempt and a freshness state. A failed refresh never substitutes telemetry
+for official billing. Dashboard telemetry status reports whether any telemetry has been observed
+and its last receipt time; a quiet client does not prove that the collector is disconnected.
 
 ## 5. OTel ingestion routes
 
@@ -125,7 +170,13 @@ Standard OTLP signal paths:
 - `POST /v1/traces`
 - `POST /v1/metrics`
 
-Use the official OTLP HTTP payload format. Support protobuf and JSON only for content types explicitly configured. Do not enable logs in v1 unless required; do not export content-bearing log bodies. The OTel Collector forwards internally; host access to these app routes is not required.
+Implemented routes accept `application/x-protobuf` and `application/json`, optionally gzip
+compressed. Compressed input is limited to 4 MiB and decompressed input to 16 MiB. Responses use
+the matching OTLP encoding, including partial-success counts for rejected spans or metric points;
+malformed/oversized requests and unavailable storage return errors without echoing payloads.
+Gauge, sum and histogram points are supported; unsupported metric types are rejected.
+Do not enable logs in v1 unless required; do not export content-bearing log bodies. The OTel
+Collector forwards internally; its host listeners are separate from these app routes.
 
 ## 6. Budget status response
 
@@ -166,3 +217,5 @@ Return separate values:
 ```
 
 Values above are examples only. `additional_billed_*` must be `null`/unknown unless a verified GitHub billing field explicitly reports an actual additional charge; never default missing information to zero or infer it from credit usage value. Do not calculate `remaining_reported_credits` from a telemetry estimate. If GitHub's response does not provide a balance directly, derive remaining credits from configured allowance minus authoritative cumulative consumption for that calendar month and clearly label it as derived.
+
+For GitHub AI-credit items, authoritative consumed credits are `grossQuantity`. The `discountQuantity` is the included/discounted portion and `netQuantity` is the billable remainder; do not use `netQuantity` as total consumption. `netAmount`, when returned, is GitHub's explicitly reported billable amount after discounts.

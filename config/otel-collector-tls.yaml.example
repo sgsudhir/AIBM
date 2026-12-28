@@ -1,0 +1,15 @@
+receivers:
+  otlp/tls:
+    protocols:
+      http:
+        endpoint: 0.0.0.0:4319
+        tls:
+          cert_file: /etc/aibm-tls/server.crt
+          key_file: /etc/aibm-tls/server.key
+
+service:
+  pipelines:
+    traces:
+      receivers: [otlp, otlp/tls]
+    metrics:
+      receivers: [otlp, otlp/tls]

@@ -13,7 +13,7 @@ The service is named **AI Budget Manager (AIBM)**.
 - CLI: GitHub Copilot CLI.
 - Runtime: Docker Compose.
 - Access: local browser and local agent processes.
-- Default timezone for display and backup schedule: `Asia/Kolkata`; all stored instants and billing-period boundaries use UTC.
+- Default timezone for display: `Asia/Kolkata`; all stored instants and billing-period boundaries use UTC.
 
 Multi-user administration and remote SaaS operation are out of scope.
 
@@ -85,7 +85,7 @@ These values are setup defaults, not immutable constants. Provide settings to ad
 ### FR-04 Accounting
 - Store credits with decimal-safe arithmetic.
 - Keep subscription expense, included credit usage value and actual additional billed amount separate. If the available GitHub API response does not explicitly identify an additional charge, show it as unknown/null rather than zero or deriving it from usage value.
-- Maintain a dated USD/INR exchange-rate snapshot, using a daily reference-rate provider by default and manual override as fallback.
+- Maintain dated USD/INR snapshots. Use hourly indicative rates when `AIBM_FX_API_KEY` is configured; otherwise use a no-key daily reference provider. Preserve manual override and historical rate references.
 - Use the selected historical rate for historical INR values; do not reprice the past silently.
 - Keep model-specific token cost estimates explicitly labelled `estimated`.
 
@@ -106,7 +106,7 @@ These values are setup defaults, not immutable constants. Provide settings to ad
 
 ### FR-07 Backup/export/restore
 - Create downloadable full database backups in a documented `.aibm-backup` archive format.
-- Support scheduled backups and retention settings.
+- Backups are manual only; preserve existing archives without automatic retention or deletion.
 - Support uploaded backup validation, preview and explicit restore confirmation.
 - Create an automatic pre-restore backup.
 - Provide CSV export for usage/session tables as a separate reporting export.

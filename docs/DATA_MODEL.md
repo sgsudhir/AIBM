@@ -1,6 +1,10 @@
 # Data Model
 
-SQLite is the v1 system of record. Use SQLAlchemy 2.x models and Alembic migrations. All timestamps are stored in UTC as timezone-aware ISO timestamps or integer Unix milliseconds consistently; choose one representation and apply it uniformly. Prefer UTC datetime columns with explicit conversion at API boundaries.
+SQLite is the v1 system of record. SQLAlchemy 2.x Core tables are defined in `src/aibm/models.py`
+and changed by explicit Alembic migrations. Timestamps are stored as UTC ISO strings with
+microseconds and a `Z` suffix; naive datetimes are rejected. Monetary values, credit quantities,
+and exchange rates are stored as decimal text and converted using Python `Decimal`, never SQLite
+numeric affinity or binary floating point.
 
 ## 1. Tables
 
@@ -16,7 +20,7 @@ One normalized event/span record. Keep only metadata, never prompt/response/tool
 | `trace_id` | text nullable | OTel trace ID |
 | `span_id` | text nullable | OTel span ID |
 | `parent_span_id` | text nullable | Parent span |
-| `event_name` | text | Span/event/metric name |
+| `event_name` | text | `otel.span` or an indexed allowlisted span-event name |
 | `event_time` | UTC datetime | Original event time |
 | `received_at` | UTC datetime | Ingestion time |
 | `model` | text nullable | Model identifier |
@@ -30,6 +34,9 @@ One normalized event/span record. Keep only metadata, never prompt/response/tool
 | `payload_hash` | text | Deterministic dedupe hash |
 
 Unique constraint: `(source, trace_id, span_id, event_name)` when IDs exist; otherwise use `payload_hash` with a suitable source/time scope. Avoid losing genuinely repeated events.
+The fallback unique key is `(source, payload_hash)` when either ID is missing. Ingestion must
+construct the hash from the event's distinguishing attributes, including its original time, so
+genuinely distinct events do not collapse into one.
 
 ### `sessions`
 
@@ -48,10 +55,19 @@ Unique constraint: `(source, trace_id, span_id, event_name)` when IDs exist; oth
 | `output_tokens` | integer | Aggregated observed tokens |
 | `cached_tokens` | integer | Aggregated observed tokens |
 | `estimated_credits` | decimal string/numeric | Local estimate; not official billing |
+| `estimated_credits_available` | boolean | False until a real estimate is available; stored zero is not a known estimate |
 | `attribution_confidence` | enum | `direct`, `inferred`, `unattributed` |
 | `status` | enum | `active`, `completed`, `abandoned`, `unknown` |
 
 Session IDs may not be consistent across all runtime variants. Store `null` rather than manufacturing a direct mapping. Use a documented correlation heuristic only when justified and mark it `inferred`.
+The `(source, external_session_id)` pair is unique for non-null IDs. Current observed token totals
+sum only `chat` spans, not root spans or metric points; session status remains unknown.
+
+### `otel_metric_points`
+
+Stores idempotent gauge, sum and histogram observations with source, service, metric name/type,
+unit, UTC interval, temporality, monotonicity, value JSON, safe attributes and a deterministic
+payload hash. Metric values are telemetry, not monetary accounting or additional billing usage.
 
 ### `model_usage`
 
@@ -61,7 +77,7 @@ Fields: `id`, `session_id` nullable FK, `source`, `model`, `period_start`, `peri
 
 ### `billing_snapshots`
 
-Fields: `id`, `account_login`, `period_year`, `period_month`, `fetched_at`, `http_status`, `api_version`, `response_sha256`, `raw_response_json`, `status`, `error_code`, `error_message_safe`.
+Fields: `id`, `account_login`, `period_year`, `period_month`, `fetched_at`, `http_status`, `api_version`, `response_sha256`, `raw_response_json`, `status`, `error_code`, `error_message_safe`, nullable `exchange_rate_id` FK.
 
 Each poll creates a new snapshot. Do not overwrite prior snapshots.
 
@@ -77,19 +93,26 @@ Fields: `id`, `name`, `period_type` (v1: `calendar_month`), `limit_credits`, `wa
 
 ### `agent_allocations`
 
-Fields: `id`, `agent_id`, `project_key` nullable, `requested_credits`, `reserved_credits`, `consumed_estimate_credits`, `status` (`pending`, `approved`, `active`, `revoked`, `expired`, `completed`), `purpose`, `created_at`, `expires_at`, `updated_at`.
+Fields: `id`, `agent_id`, `project_key` nullable, `requested_credits`, `reserved_credits`, nullable `consumed_estimate_credits`, `status` (`pending`, `approved`, `active`, `revoked`, `expired`, `completed`), `purpose`, `created_at`, renewable `expires_at`, fixed `hard_expires_at`, `updated_at`.
 
-Allocations reserve part of the remaining controlled-agent budget. They do not create additional allowance. Use a transaction and a unique/locking strategy to avoid double allocation.
+Allocations reserve part of the remaining controlled-agent budget. They do not create additional allowance. Heartbeats may renew the lease only up to the fixed hard deadline. Unknown consumption remains null, not zero. Use a transaction and a unique/locking strategy to avoid double allocation.
 
 ### `exchange_rates`
 
-Fields: `id`, `base_currency` (`USD`), `quote_currency` (`INR`), `rate` decimal, `source` (`manual` or provider identifier), `source_observation_date`, `observed_at`, `created_at`, `is_active`. Default provider is Frankfurter v2 `GET /v2/rate/USD/INR`; cache its response and observation date.
+Fields: `id`, `base_currency` (`USD`), `quote_currency` (`INR`), `rate` decimal, `source` (`manual` or provider identifier), `source_observation_date`, `observed_at`, `created_at`, `is_active`. The optional Open Exchange Rates feed is polled hourly; without its configured secret key, use Frankfurter v2 `GET /v2/rate/USD/INR` at most daily. Preserve provider observation time and keep the last valid snapshot on error.
 
 Historical values must reference the rate ID used for conversion.
+Only one USD/INR snapshot may be active at a time. Manual rate updates preserve prior snapshots and
+write an audit entry in the same transaction. The conversion service returns the snapshot ID; callers
+persisting historical financial values must retain that ID.
 
 ### `settings`
 
-Key/value configuration for non-secrets: plan price, base/flex/total credits, billing cycle type, account login, currency, timezone, poll interval, backup schedule and retention, policy defaults, UI preferences. Use typed validation at the service layer.
+Key/value configuration for non-secrets: plan price, base/flex/total credits, billing cycle type, account login, currency, timezone, poll interval, policy defaults, UI preferences. Legacy backup schedule settings are ignored. Use typed validation at the service layer.
+The Phase 1 plan uses a validated `plan` JSON value; defaults are returned when that key is absent.
+Plan updates and their audit records are committed atomically. Other settings are added as their
+features are implemented; `fx_mode` and safe refresh status are persisted here. Provider credentials
+do not belong in this table.
 
 ### `audit_logs`
 
@@ -100,11 +123,13 @@ Never log tokens, secrets, prompts or full imported backup contents.
 ### `backup_history`
 
 Fields: `id`, `created_at`, `filename`, `backup_type` (`scheduled`, `manual`, `pre_restore`), `size_bytes`, `sha256`, `status`, `schema_version`, `triggered_by`, `error_message_safe`.
+`scheduled` is retained only for existing historical archives; new backups are manual or pre-restore.
 
 ## 2. Accounting storage
 
 - Use Python `Decimal` for arithmetic.
-- Prefer integer microcredits (`1 AI Credit = 1,000,000 microcredits`) for persisted credit totals if it simplifies deterministic arithmetic. Convert from GitHub decimal quantities using `Decimal` and explicit rounding.
+- Persist credit quantities as decimal text and use `Decimal` for arithmetic; do not silently round
+  provider quantities.
 - Persist USD/INR money in minor units or decimal-safe representation. Never perform money arithmetic with `float`.
 - Persist exchange rates with adequate decimal precision and a rate reference on converted summaries.
 - Keep official values (`netQuantity`, `netAmount`) separate from estimated session values.

@@ -2,19 +2,25 @@ openapi: 3.1.0
 info:
   title: AIBM API
   version: 0.1.0
-  description: Local GitHub Copilot usage and budget API.
+  description: >
+    Illustrative local API. Use the administrator, read-only or agent bearer token
+    according to the route scope; see docs/API_SPEC.md for the implemented contract.
 servers:
   - url: http://127.0.0.1:8080/api/v1
 security:
   - bearerAuth: []
 paths:
   /health:
+    servers:
+      - url: http://127.0.0.1:8080
     get:
       security: []
       summary: Liveness
       responses:
         '200': { description: Alive }
   /ready:
+    servers:
+      - url: http://127.0.0.1:8080
     get:
       security: []
       summary: Readiness
@@ -61,20 +67,22 @@ paths:
     post:
       summary: Create a manual backup
       responses:
-        '202': { description: Backup queued or created }
+        '201': { description: Verified backup created }
   /backups/validate:
     post:
       summary: Upload and validate backup without restoring
+      parameters:
+        - in: query
+          name: filename
+          required: true
+          schema: { type: string }
       requestBody:
         required: true
         content:
-          multipart/form-data:
-            schema:
-              type: object
-              properties:
-                file: { type: string, format: binary }
+          application/octet-stream:
+            schema: { type: string, format: binary }
       responses:
-        '200': { description: Validation preview }
+        '201': { description: Validation preview }
         '422': { description: Invalid archive }
   /exports/usage.csv:
     get:

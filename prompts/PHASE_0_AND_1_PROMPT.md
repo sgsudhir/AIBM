@@ -1,5 +1,8 @@
 # Initial Copilot implementation prompt
 
+This is a historical handover prompt, not the current implementation instruction. Phase 0 has
+since been implemented separately; follow `docs/IMPLEMENTATION_PLAN.md` for Phase 1 instead.
+
 You are implementing AIBM in this repository. Read `AGENTS.md`, `README.md`, `docs/PROJECT_SPEC.md`, `docs/ARCHITECTURE.md`, `docs/DATA_MODEL.md`, `docs/POLICY_AND_BUDGET.md` and `docs/IMPLEMENTATION_PLAN.md` first.
 
 Implement **Phase 0 and Phase 1 only**. Do not start OTel ingestion, GitHub API integration, dashboard pages or agent enforcement yet.

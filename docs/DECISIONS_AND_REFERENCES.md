@@ -41,15 +41,35 @@ Example `usageItems` fields documented include `product`, `sku`, `model`, `unitT
 
 ## 4. OpenTelemetry configuration
 
-VS Code current settings include both Agent Host settings (`chat.agentHost.otel.*`, experimental) and extension-hosted settings (`github.copilot.chat.otel.*`). Use OTLP/HTTP endpoint `http://localhost:4318` and keep content capture false.
+VS Code current settings include both Agent Host settings (`chat.agentHost.otel.*`, experimental)
+and extension-hosted settings (`github.copilot.chat.otel.*`). The shared runtime disables cleartext
+OTLP/HTTP even on localhost, so AIBM provides an optional local HTTPS receiver on
+`https://127.0.0.1:4319`, with certificate trust configured per client. Keep content capture false.
+Synthetic HTTPS forwarding, the VS Code Copilot target, and Copilot CLI 1.0.129 have worked over
+HTTPS. The VS Code Local harness exported over loopback HTTP; HTTPS failed in the tested setup.
+Other configurations remain unverified.
 
 Copilot CLI and shared Copilot runtime OTel can be activated through `COPILOT_OTEL_ENABLED=true` and/or `OTEL_EXPORTER_OTLP_ENDPOINT`. Runtime docs list standard GenAI and `github.copilot.*` signals. Exact attributes vary by runtime/harness; use fixtures and a version-tolerant parser.
+
+The runtime defaults `service.name` to `github-copilot` for both CLI and Agent Host; it cannot
+reliably identify the client. `github.copilot.cost` is a model multiplier, not currency, and
+root/child usage can overlap. Do not add these observations to GitHub billing totals.
 
 The VS Code Local harness is deprecated with removal planned for February 2027; implement for the current Copilot harness/Agent Host and extension-hosted telemetry paths, not only Local harness events.
 
 ## 5. Exchange-rate source
 
-Default: Frankfurter v2 `GET https://api.frankfurter.dev/v2/rate/USD/INR`. It is a no-key reference-rate API; values are published reference rates and should not be presented as a real-time trading quote or exact card settlement rate. Refresh daily, cache by observation date and allow manual override.
+When `AIBM_FX_API_KEY` is configured, use Open Exchange Rates
+`GET https://openexchangerates.org/api/latest.json?symbols=INR` and refresh no more frequently
+than hourly by default. Its free plan requires an app ID and allows 1,000 requests/month; the
+hourly polling default uses about 720 requests in a 30-day month, before operator-triggered
+refreshes. The feed is indicative and hourly, not a tick-level quote, card settlement rate, or
+trading rate. Do not log its query URL because the app ID is sent in that query.
+
+Without that key, use Frankfurter v2
+`GET https://api.frankfurter.dev/v2/rate/USD/INR` at most daily. It is a no-key reference-rate
+API. Preserve immutable historical snapshots, expose source and observation timestamp, retain the
+last valid rate on errors, and allow manual override or provider disablement.
 
 ## 6. Upstream references
 
@@ -61,6 +81,9 @@ Default: Frankfurter v2 `GET https://api.frankfurter.dev/v2/rate/USD/INR`. It is
 - VS Code AI settings reference: https://code.visualstudio.com/docs/agents/reference/ai-settings
 - GitHub Copilot CLI command reference: https://docs.github.com/en/copilot/reference/copilot-cli-reference/cli-command-reference
 - Frankfurter v2 exchange-rate API: https://frankfurter.dev/
+- Open Exchange Rates latest endpoint: https://docs.openexchangerates.org/reference/latest-json
+- Open Exchange Rates plan details: https://openexchangerates.org/signup/free
+- Open Exchange Rates data frequency and rate limitations: https://openexchangerates.org/faq
 
 ## 7. Verification requirements
 
